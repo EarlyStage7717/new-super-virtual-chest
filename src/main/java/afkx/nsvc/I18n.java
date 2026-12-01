@@ -4,8 +4,23 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public class I18n {
+
+    /**
+     * 语言代码映射表：本模组支持的全部语言。
+     * 语言代码 -> 字典。语言代码来自 Minecraft，形如 "en_us" / "zh_cn" / "lzh"。
+     */
+    private static final Map<String, Map<String, String>> LANGUAGES = new HashMap<>();
+
+    /** 匹配 Java 格式串里的 %s / %d 等占位符。 */
+    private static final Pattern FORMAT_SPEC =
+            Pattern.compile("%(?:\\d+\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?([a-zA-Z%])");
+
+    // ==========================================================================
+    // 字典。键集合必须完全一致（由 validate() 在类加载时校验）。
+    // ==========================================================================
     private static final Map<String, String> EN = new HashMap<>();
     private static final Map<String, String> ZH_CN = new HashMap<>();
     private static final Map<String, String> ZH_TW = new HashMap<>();
@@ -18,6 +33,30 @@ public class I18n {
     private static final Map<String, String> KO = new HashMap<>();
     private static final Map<String, String> RU = new HashMap<>();
     private static final Map<String, String> LZH = new HashMap<>();
+
+    static {
+        LANGUAGES.put("en_us", EN);
+        LANGUAGES.put("zh_cn", ZH_CN);
+        LANGUAGES.put("zh_tw", ZH_TW);
+        LANGUAGES.put("ja_jp", JA);
+        LANGUAGES.put("de_de", DE);
+        LANGUAGES.put("es_es", ES);
+        LANGUAGES.put("it_it", IT);
+        LANGUAGES.put("pt_br", PT);
+        LANGUAGES.put("fr_fr", FR);
+        LANGUAGES.put("ko_kr", KO);
+        LANGUAGES.put("ru_ru", RU);
+        LANGUAGES.put("lzh", LZH);
+    }
+
+    static {
+        // 占位符个数一致性：防止某语言多/少 %s 导致 String.format 行为异常。
+        validate();
+    }
+
+    private I18n() {
+        // 工具类，不允许实例化
+    }
 
     static {
         // ======================================================================
@@ -48,6 +87,7 @@ public class I18n {
         EN.put("nsvc.list.header", "=== Virtual Chest List (%s) ===");
         EN.put("nsvc.list.all.header", "=== All Virtual Chests ===");
         EN.put("nsvc.list.pending", " [Pending]");
+        EN.put("nsvc.list.pending.name", " [Pending: %s]");
         EN.put("nsvc.list.entry", " - %s (%s slots)%s");
         EN.put("nsvc.list.entry.owner", " - %s (%s slots) [Owner: %s]%s");
         EN.put("nsvc.list.owner.public", "Public");
@@ -55,13 +95,13 @@ public class I18n {
         EN.put("nsvc.error.no_permission_save", "You don't have permission to save data!");
         EN.put("nsvc.save.success", "All virtual chest data has been saved successfully!");
         EN.put("nsvc.save.failed", "Save failed! Check console for errors.");
-        EN.put("nsvc.usage.basic", "Usage: /NSvc <target> <action> [arguments...]");
+        EN.put("nsvc.usage.basic", "Usage: /NSvc <action> [arguments...]");
         EN.put("nsvc.usage.save", "  /NSvc save - Manually save all data (admin)");
         EN.put("nsvc.usage.hint_allplayer", "Hint: 'allplayer' is a reserved keyword for public target.");
         EN.put("nsvc.usage.hint_allplayer_conflict", "       To operate a player named 'allplayer', use 'allplayer(playername)'.");
-        EN.put("nsvc.usage.create", "Usage: /NSvc <target> create <name> [small|large]");
-        EN.put("nsvc.usage.open", "Usage: /NSvc <target> open <name>");
-        EN.put("nsvc.usage.delete", "Usage: /NSvc <target> delete <name> [close]");
+        EN.put("nsvc.usage.create", "Usage: /NSvc create <name> [small|large]   (public: /NSvc pcreate)");
+        EN.put("nsvc.usage.open", "Usage: /NSvc open <name>   (public: /NSvc popen)");
+        EN.put("nsvc.usage.delete", "Usage: /NSvc delete <name> [close]   (public: /NSvc pdelete)");
         EN.put("nsvc.error.player_offline", "Player '%s' is not online or does not exist.");
         EN.put("nsvc.error.unknown_action", "Unknown action: %s");
         EN.put("nsvc.error.only_player", "Only players can open chests.");
@@ -85,12 +125,15 @@ public class I18n {
         EN.put("nsvc.help.new.11", "/NSvc players <player> <chest> delete - Delete a player's chest");
         EN.put("nsvc.help.new.12", "/NSvc players <player> <chest> create [small|large] - Create a chest for a player");
         EN.put("nsvc.help.new.13", "/NSvc <player> open|create|delete|remove <chest> - Shortcut for players branch");
-    EN.put("nsvc.error.no_permission_transfer", "You don't have permission to transfer chest '%s'!");
+        EN.put("nsvc.help.new.14", "/NSvc save - Manually save all chest data (admin)");
+        EN.put("nsvc.help.new.15", "/NSvc plist - List all public chests | 'allplayer' means public");
+        EN.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - Show this help (clickable)");
+        EN.put("nsvc.error.no_permission_transfer", "You don't have permission to transfer chest '%s'!");
     EN.put("nsvc.error.cannot_transfer_public", "Chest '%s' is public and cannot be transferred!");
-    EN.put("nsvc.error.transfer_to_self", "Chest already belongs to '%s'!");
-    EN.put("nsvc.transfer.success", "Chest '%s' has been transferred to '%s'.");
-    EN.put("nsvc.help.new.17", "/NSvc transfer <chest> <target> | /NSvc name <chest> transfer <target> - Transfer chest ownership");
-    EN.put("nsvc.help.new.18", "/NSvc players <player> <chest> transfer <target> - Transfer a player's chest");
+        EN.put("nsvc.error.transfer_to_self", "Chest already belongs to '%s'!");
+        EN.put("nsvc.transfer.success", "Chest '%s' has been transferred to '%s'.");
+        EN.put("nsvc.help.new.17", "/NSvc transfer <chest> <target> | /NSvc name <chest> transfer <target> - Transfer chest ownership");
+        EN.put("nsvc.help.new.18", "/NSvc players <player> <chest> transfer <target> - Transfer a player's chest");
         EN.put("nsvc.help.old.header", "=== NSvc Old Commands ===");
         EN.put("nsvc.help.old.1", "/NSvc <target> create <name> [small|large]");
         EN.put("nsvc.help.old.2", "/NSvc <target> open <name>");
@@ -125,6 +168,7 @@ public class I18n {
         ZH_CN.put("nsvc.list.header", "=== 虚拟箱子列表 (%s) ===");
         ZH_CN.put("nsvc.list.all.header", "=== 所有虚拟箱子 ===");
         ZH_CN.put("nsvc.list.pending", " [待删除]");
+        ZH_CN.put("nsvc.list.pending.name", " [待删除: %s]");
         ZH_CN.put("nsvc.list.entry", " - %s (%s 格)%s");
         ZH_CN.put("nsvc.list.entry.owner", " - %s (%s 格) [拥有者: %s]%s");
         ZH_CN.put("nsvc.list.owner.public", "公共");
@@ -132,13 +176,13 @@ public class I18n {
         ZH_CN.put("nsvc.error.no_permission_save", "你没有权限保存数据！");
         ZH_CN.put("nsvc.save.success", "所有虚拟箱子数据已成功保存！");
         ZH_CN.put("nsvc.save.failed", "保存失败！请查看控制台日志。");
-        ZH_CN.put("nsvc.usage.basic", "用法: /NSvc <目标> <操作> [参数...]");
+        ZH_CN.put("nsvc.usage.basic", "用法: /NSvc <操作> [参数...]   （旧写法: /NSvc <目标> <操作> [参数...]）");
         ZH_CN.put("nsvc.usage.save", "  /NSvc save - 手动保存所有数据（管理员）");
         ZH_CN.put("nsvc.usage.hint_allplayer", "提示: 'allplayer' 是保留关键字，表示公共目标。");
         ZH_CN.put("nsvc.usage.hint_allplayer_conflict", "      若要操作名为 'allplayer' 的玩家，请使用 'allplayer(playername)'。");
-        ZH_CN.put("nsvc.usage.create", "用法: /NSvc <目标> create <名称> [small|large]");
-        ZH_CN.put("nsvc.usage.open", "用法: /NSvc <目标> open <名称>");
-        ZH_CN.put("nsvc.usage.delete", "用法: /NSvc <目标> delete <名称> [close]");
+        ZH_CN.put("nsvc.usage.create", "用法: /NSvc create <名称> [small|large]   （公共箱: /NSvc pcreate）");
+        ZH_CN.put("nsvc.usage.open", "用法: /NSvc open <名称>   （公共箱: /NSvc popen）");
+        ZH_CN.put("nsvc.usage.delete", "用法: /NSvc delete <名称> [close]   （公共箱: /NSvc pdelete）");
         ZH_CN.put("nsvc.error.player_offline", "玩家 '%s' 不在线或不存在。");
         ZH_CN.put("nsvc.error.unknown_action", "未知操作: %s");
         ZH_CN.put("nsvc.error.only_player", "只有玩家能打开箱子。");
@@ -162,12 +206,19 @@ public class I18n {
         ZH_CN.put("nsvc.help.new.11", "/NSvc players <玩家> <箱子> delete - 删除玩家箱子");
         ZH_CN.put("nsvc.help.new.12", "/NSvc players <玩家> <箱子> create [small|large] - 给玩家创建箱子");
         ZH_CN.put("nsvc.help.new.13", "/NSvc <玩家> open|create|delete|remove <箱子> - players 分支简写");
+        ZH_CN.put("nsvc.help.new.14", "/NSvc save - 手动保存所有箱子数据（管理员）");
+        ZH_CN.put("nsvc.help.new.15", "/NSvc plist - 列出所有公共箱子 | 'allplayer' 表示公共");
+        ZH_CN.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - 显示本帮助（可点击）");
 ZH_CN.put("nsvc.error.no_permission_transfer", "你没有权限转移箱子 '%s'！");
 ZH_CN.put("nsvc.error.cannot_transfer_public", "箱子 '%s' 是公共箱子，无法转移！");
 ZH_CN.put("nsvc.error.transfer_to_self", "箱子本来就属于 '%s'！");
 ZH_CN.put("nsvc.transfer.success", "箱子 '%s' 已转移给 '%s'。");
 ZH_CN.put("nsvc.help.new.17", "/NSvc transfer <箱子> <目标> | /NSvc name <箱子> transfer <目标> - 转移箱子所有权");
 ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标> - 转移指定玩家的箱子");
+        ZH_CN.put("nsvc.error.no_permission_transfer", "你没有权限转移箱子 '%s'！");
+        ZH_CN.put("nsvc.error.cannot_transfer_public", "箱子 '%s' 是公共箱子，无法转移！");
+        ZH_CN.put("nsvc.error.transfer_to_self", "箱子本来就属于 '%s'！");
+        ZH_CN.put("nsvc.transfer.success", "箱子 '%s' 已转移给 '%s'。");
         ZH_CN.put("nsvc.help.old.header", "=== NSvc 旧命令 ===");
         ZH_CN.put("nsvc.help.old.1", "/NSvc <目标> create <名称> [small|large]");
         ZH_CN.put("nsvc.help.old.2", "/NSvc <目标> open <名称>");
@@ -202,6 +253,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         ZH_TW.put("nsvc.list.header", "=== 虛擬箱子列表 (%s) ===");
         ZH_TW.put("nsvc.list.all.header", "=== 所有虛擬箱子 ===");
         ZH_TW.put("nsvc.list.pending", " [待刪除]");
+        ZH_TW.put("nsvc.list.pending.name", " [待刪除: %s]");
         ZH_TW.put("nsvc.list.entry", " - %s (%s 格)%s");
         ZH_TW.put("nsvc.list.entry.owner", " - %s (%s 格) [擁有者: %s]%s");
         ZH_TW.put("nsvc.list.owner.public", "公共");
@@ -209,13 +261,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         ZH_TW.put("nsvc.error.no_permission_save", "你沒有權限保存數據！");
         ZH_TW.put("nsvc.save.success", "所有虛擬箱子數據已成功保存！");
         ZH_TW.put("nsvc.save.failed", "保存失敗！請查看控制台日誌。");
-        ZH_TW.put("nsvc.usage.basic", "用法: /NSvc <目標> <操作> [參數...]");
+        ZH_TW.put("nsvc.usage.basic", "用法: /NSvc <操作> [參數...]   （舊寫法: /NSvc <目標> <操作> [參數...]）");
         ZH_TW.put("nsvc.usage.save", "  /NSvc save - 手動保存所有數據（管理員）");
         ZH_TW.put("nsvc.usage.hint_allplayer", "提示: 'allplayer' 是保留關鍵字，表示公共目標。");
         ZH_TW.put("nsvc.usage.hint_allplayer_conflict", "      若要操作名為 'allplayer' 的玩家，請使用 'allplayer(playername)'。");
-        ZH_TW.put("nsvc.usage.create", "用法: /NSvc <目標> create <名稱> [small|large]");
-        ZH_TW.put("nsvc.usage.open", "用法: /NSvc <目標> open <名稱>");
-        ZH_TW.put("nsvc.usage.delete", "用法: /NSvc <目標> delete <名稱> [close]");
+        ZH_TW.put("nsvc.usage.create", "用法: /NSvc create <名稱> [small|large]   （公共箱: /NSvc pcreate）");
+        ZH_TW.put("nsvc.usage.open", "用法: /NSvc open <名稱>   （公共箱: /NSvc popen）");
+        ZH_TW.put("nsvc.usage.delete", "用法: /NSvc delete <名稱> [close]   （公共箱: /NSvc pdelete）");
         ZH_TW.put("nsvc.error.player_offline", "玩家 '%s' 不在線或不存在。");
         ZH_TW.put("nsvc.error.unknown_action", "未知操作: %s");
         ZH_TW.put("nsvc.error.only_player", "只有玩家能打開箱子。");
@@ -239,6 +291,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         ZH_TW.put("nsvc.help.new.11", "/NSvc players <玩家> <箱子> delete - 刪除玩家箱子");
         ZH_TW.put("nsvc.help.new.12", "/NSvc players <玩家> <箱子> create [small|large] - 給玩家創建箱子");
         ZH_TW.put("nsvc.help.new.13", "/NSvc <玩家> open|create|delete|remove <箱子> - players 分支簡寫");
+        ZH_TW.put("nsvc.help.new.14", "/NSvc save - 手動保存所有箱子數據（管理員）");
+        ZH_TW.put("nsvc.help.new.15", "/NSvc plist - 列出所有公共箱子 | 'allplayer' 表示公共");
+        ZH_TW.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - 顯示本幫助（可點擊）");
+        ZH_TW.put("nsvc.help.new.17", "/NSvc transfer <箱子> <目標> | /NSvc name <箱子> transfer <目標> - 轉移箱子所有權");
+        ZH_TW.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目標> - 轉移指定玩家的箱子");
+        ZH_TW.put("nsvc.error.no_permission_transfer", "你沒有權限轉移箱子 '%s'！");
+        ZH_TW.put("nsvc.error.cannot_transfer_public", "箱子 '%s' 是公共箱子，無法轉移！");
+        ZH_TW.put("nsvc.error.transfer_to_self", "箱子本來就屬於 '%s'！");
+        ZH_TW.put("nsvc.transfer.success", "箱子 '%s' 已轉移給 '%s'。");
         ZH_TW.put("nsvc.help.old.header", "=== NSvc 舊命令 ===");
         ZH_TW.put("nsvc.help.old.1", "/NSvc <目標> create <名稱> [small|large]");
         ZH_TW.put("nsvc.help.old.2", "/NSvc <目標> open <名稱>");
@@ -273,6 +334,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         JA.put("nsvc.list.header", "=== 仮想チェスト一覧 (%s) ===");
         JA.put("nsvc.list.all.header", "=== すべての仮想チェスト ===");
         JA.put("nsvc.list.pending", " [削除待ち]");
+        JA.put("nsvc.list.pending.name", " [削除待ち: %s]");
         JA.put("nsvc.list.entry", " - %s (%s スロット)%s");
         JA.put("nsvc.list.entry.owner", " - %s (%s スロット) [所有者: %s]%s");
         JA.put("nsvc.list.owner.public", "公開");
@@ -280,13 +342,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         JA.put("nsvc.error.no_permission_save", "データ保存の権限がありません！");
         JA.put("nsvc.save.success", "すべての仮想チェストデータを保存しました！");
         JA.put("nsvc.save.failed", "保存に失敗しました！コンソールログを確認してください。");
-        JA.put("nsvc.usage.basic", "使い方: /NSvc <対象> <操作> [引数...]");
+        JA.put("nsvc.usage.basic", "使い方: /NSvc <操作> [引数...]   （旧形式: /NSvc <対象> <操作> [引数...]）");
         JA.put("nsvc.usage.save", "  /NSvc save - 全データを手動保存（管理者）");
         JA.put("nsvc.usage.hint_allplayer", "ヒント: 'allplayer' は予約語で、パブリック対象を意味します。");
         JA.put("nsvc.usage.hint_allplayer_conflict", "      'allplayer' という名前のプレイヤーを操作するには 'allplayer(playername)' を使用してください。");
-        JA.put("nsvc.usage.create", "使い方: /NSvc <対象> create <名前> [small|large]");
-        JA.put("nsvc.usage.open", "使い方: /NSvc <対象> open <名前>");
-        JA.put("nsvc.usage.delete", "使い方: /NSvc <対象> delete <名前> [close]");
+        JA.put("nsvc.usage.create", "使い方: /NSvc create <名前> [small|large]   （公開: /NSvc pcreate）");
+        JA.put("nsvc.usage.open", "使い方: /NSvc open <名前>   （公開: /NSvc popen）");
+        JA.put("nsvc.usage.delete", "使い方: /NSvc delete <名前> [close]   （公開: /NSvc pdelete）");
         JA.put("nsvc.error.player_offline", "プレイヤー '%s' はオフラインまたは存在しません。");
         JA.put("nsvc.error.unknown_action", "未知の操作: %s");
         JA.put("nsvc.error.only_player", "チェストを開けるのはプレイヤーのみです。");
@@ -310,6 +372,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         JA.put("nsvc.help.new.11", "/NSvc players <プレイヤー> <チェスト> delete - プレイヤーのチェストを削除");
         JA.put("nsvc.help.new.12", "/NSvc players <プレイヤー> <チェスト> create [small|large] - プレイヤーのチェストを作成");
         JA.put("nsvc.help.new.13", "/NSvc <プレイヤー> open|create|delete|remove <チェスト> - players ブランチの省略形");
+        JA.put("nsvc.help.new.14", "/NSvc save - すべてのチェストデータを手動保存（管理者）");
+        JA.put("nsvc.help.new.15", "/NSvc plist - 公開チェストを一覧表示 | 'allplayer' は公開を意味します");
+        JA.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - このヘルプを表示（クリック可）");
+        JA.put("nsvc.help.new.17", "/NSvc transfer <チェスト> <対象> | /NSvc name <チェスト> transfer <対象> - チェストの所有権を譲渡");
+        JA.put("nsvc.help.new.18", "/NSvc players <プレイヤー> <チェスト> transfer <対象> - プレイヤーのチェストを譲渡");
+        JA.put("nsvc.error.no_permission_transfer", "チェスト '%s' を譲渡する権限がありません！");
+        JA.put("nsvc.error.cannot_transfer_public", "チェスト '%s' は公開チェストのため譲渡できません！");
+        JA.put("nsvc.error.transfer_to_self", "チェストは既に '%s' のものです！");
+        JA.put("nsvc.transfer.success", "チェスト '%s' を '%s' に譲渡しました。");
         JA.put("nsvc.help.old.header", "=== NSvc 古いコマンド ===");
         JA.put("nsvc.help.old.1", "/NSvc <対象> create <名前> [small|large]");
         JA.put("nsvc.help.old.2", "/NSvc <対象> open <名前>");
@@ -344,6 +415,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         DE.put("nsvc.list.header", "=== Liste virtueller Truhen (%s) ===");
         DE.put("nsvc.list.all.header", "=== Alle virtuellen Truhen ===");
         DE.put("nsvc.list.pending", " [Ausstehend]");
+        DE.put("nsvc.list.pending.name", " [Ausstehend: %s]");
         DE.put("nsvc.list.entry", " - %s (%s Slots)%s");
         DE.put("nsvc.list.entry.owner", " - %s (%s Slots) [Besitzer: %s]%s");
         DE.put("nsvc.list.owner.public", "Öffentlich");
@@ -351,13 +423,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         DE.put("nsvc.error.no_permission_save", "Du hast keine Berechtigung, Daten zu speichern!");
         DE.put("nsvc.save.success", "Alle virtuellen Truhendaten wurden erfolgreich gespeichert!");
         DE.put("nsvc.save.failed", "Speichern fehlgeschlagen! Bitte überprüfe das Konsolenprotokoll.");
-        DE.put("nsvc.usage.basic", "Verwendung: /NSvc <Ziel> <Aktion> [Argumente...]");
+        DE.put("nsvc.usage.basic", "Verwendung: /NSvc <Aktion> [Argumente...]   (alt: /NSvc <Ziel> <Aktion> [Argumente...])");
         DE.put("nsvc.usage.save", "  /NSvc save - Alle Daten manuell speichern (Admin)");
         DE.put("nsvc.usage.hint_allplayer", "Hinweis: 'allplayer' ist ein reserviertes Schlüsselwort für öffentliche Ziele.");
         DE.put("nsvc.usage.hint_allplayer_conflict", "      Um einen Spieler namens 'allplayer' anzusprechen, verwende 'allplayer(playername)'.");
-        DE.put("nsvc.usage.create", "Verwendung: /NSvc <Ziel> create <Name> [small|large]");
-        DE.put("nsvc.usage.open", "Verwendung: /NSvc <Ziel> open <Name>");
-        DE.put("nsvc.usage.delete", "Verwendung: /NSvc <Ziel> delete <Name> [close]");
+        DE.put("nsvc.usage.create", "Verwendung: /NSvc create <Name> [small|large]   (öffentlich: /NSvc pcreate)");
+        DE.put("nsvc.usage.open", "Verwendung: /NSvc open <Name>   (öffentlich: /NSvc popen)");
+        DE.put("nsvc.usage.delete", "Verwendung: /NSvc delete <Name> [close]   (öffentlich: /NSvc pdelete)");
         DE.put("nsvc.error.player_offline", "Spieler '%s' ist offline oder existiert nicht.");
         DE.put("nsvc.error.unknown_action", "Unbekannte Aktion: %s");
         DE.put("nsvc.error.only_player", "Nur Spieler können Truhen öffnen.");
@@ -381,6 +453,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         DE.put("nsvc.help.new.11", "/NSvc players <Spieler> <Truhe> delete - Truhe eines Spielers löschen");
         DE.put("nsvc.help.new.12", "/NSvc players <Spieler> <Truhe> create [small|large] - Truhe für einen Spieler erstellen");
         DE.put("nsvc.help.new.13", "/NSvc <Spieler> open|create|delete|remove <Truhe> - Kurzform für players-Zweig");
+        DE.put("nsvc.help.new.14", "/NSvc save - Alle Truhendaten manuell speichern (Admin)");
+        DE.put("nsvc.help.new.15", "/NSvc plist - Alle öffentlichen Truhen auflisten | 'allplayer' bedeutet öffentlich");
+        DE.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - Diese Hilfe anzeigen (anklickbar)");
+        DE.put("nsvc.help.new.17", "/NSvc transfer <Truhe> <Ziel> | /NSvc name <Truhe> transfer <Ziel> - Eigentum übertragen");
+        DE.put("nsvc.help.new.18", "/NSvc players <Spieler> <Truhe> transfer <Ziel> - Truhe eines Spielers übertragen");
+        DE.put("nsvc.error.no_permission_transfer", "Du hast keine Berechtigung, Truhe '%s' zu übertragen!");
+        DE.put("nsvc.error.cannot_transfer_public", "Truhe '%s' ist öffentlich und kann nicht übertragen werden!");
+        DE.put("nsvc.error.transfer_to_self", "Truhe gehört bereits '%s'!");
+        DE.put("nsvc.transfer.success", "Truhe '%s' wurde an '%s' übertragen.");
         DE.put("nsvc.help.old.header", "=== NSvc Alte Befehle ===");
         DE.put("nsvc.help.old.1", "/NSvc <Ziel> create <Name> [small|large]");
         DE.put("nsvc.help.old.2", "/NSvc <Ziel> open <Name>");
@@ -415,6 +496,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         ES.put("nsvc.list.header", "=== Lista de Cofres Virtuales (%s) ===");
         ES.put("nsvc.list.all.header", "=== Todos los cofres virtuales ===");
         ES.put("nsvc.list.pending", " [Pendiente]");
+        ES.put("nsvc.list.pending.name", " [Pendiente: %s]");
         ES.put("nsvc.list.entry", " - %s (%s ranuras)%s");
         ES.put("nsvc.list.entry.owner", " - %s (%s ranuras) [Propietario: %s]%s");
         ES.put("nsvc.list.owner.public", "Público");
@@ -422,13 +504,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         ES.put("nsvc.error.no_permission_save", "¡No tienes permiso para guardar datos!");
         ES.put("nsvc.save.success", "¡Todos los datos de cofres virtuales se guardaron correctamente!");
         ES.put("nsvc.save.failed", "¡Error al guardar! Consulta el registro de la consola.");
-        ES.put("nsvc.usage.basic", "Uso: /NSvc <objetivo> <acción> [argumentos...]");
+        ES.put("nsvc.usage.basic", "Uso: /NSvc <acción> [argumentos...]   (antiguo: /NSvc <objetivo> <acción> [argumentos...])");
         ES.put("nsvc.usage.save", "  /NSvc save - Guardar manualmente todos los datos (admin)");
         ES.put("nsvc.usage.hint_allplayer", "Pista: 'allplayer' es una palabra clave reservada para objetivos públicos.");
         ES.put("nsvc.usage.hint_allplayer_conflict", "      Para apuntar a un jugador llamado 'allplayer', usa 'allplayer(playername)'.");
-        ES.put("nsvc.usage.create", "Uso: /NSvc <objetivo> create <nombre> [small|large]");
-        ES.put("nsvc.usage.open", "Uso: /NSvc <objetivo> open <nombre>");
-        ES.put("nsvc.usage.delete", "Uso: /NSvc <objetivo> delete <nombre> [close]");
+        ES.put("nsvc.usage.create", "Uso: /NSvc create <nombre> [small|large]   (público: /NSvc pcreate)");
+        ES.put("nsvc.usage.open", "Uso: /NSvc open <nombre>   (público: /NSvc popen)");
+        ES.put("nsvc.usage.delete", "Uso: /NSvc delete <nombre> [close]   (público: /NSvc pdelete)");
         ES.put("nsvc.error.player_offline", "El jugador '%s' está desconectado o no existe.");
         ES.put("nsvc.error.unknown_action", "Acción desconocida: %s");
         ES.put("nsvc.error.only_player", "Solo los jugadores pueden abrir cofres.");
@@ -452,6 +534,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         ES.put("nsvc.help.new.11", "/NSvc players <jugador> <cofre> delete - Eliminar el cofre de un jugador");
         ES.put("nsvc.help.new.12", "/NSvc players <jugador> <cofre> create [small|large] - Crear un cofre para un jugador");
         ES.put("nsvc.help.new.13", "/NSvc <jugador> open|create|delete|remove <cofre> - Atajo para la rama players");
+        ES.put("nsvc.help.new.14", "/NSvc save - Guardar manualmente todos los datos de cofres (admin)");
+        ES.put("nsvc.help.new.15", "/NSvc plist - Listar todos los cofres públicos | 'allplayer' significa público");
+        ES.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - Mostrar esta ayuda (clicable)");
+        ES.put("nsvc.help.new.17", "/NSvc transfer <cofre> <objetivo> | /NSvc name <cofre> transfer <objetivo> - Transferir propiedad del cofre");
+        ES.put("nsvc.help.new.18", "/NSvc players <jugador> <cofre> transfer <objetivo> - Transferir el cofre de un jugador");
+        ES.put("nsvc.error.no_permission_transfer", "¡No tienes permiso para transferir el cofre '%s'!");
+        ES.put("nsvc.error.cannot_transfer_public", "¡El cofre '%s' es público y no se puede transferir!");
+        ES.put("nsvc.error.transfer_to_self", "¡El cofre ya pertenece a '%s'!");
+        ES.put("nsvc.transfer.success", "El cofre '%s' se ha transferido a '%s'.");
         ES.put("nsvc.help.old.header", "=== Comandos antiguos de NSvc ===");
         ES.put("nsvc.help.old.1", "/NSvc <objetivo> create <nombre> [small|large]");
         ES.put("nsvc.help.old.2", "/NSvc <objetivo> open <nombre>");
@@ -486,6 +577,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         IT.put("nsvc.list.header", "=== Elenco Bauli Virtuali (%s) ===");
         IT.put("nsvc.list.all.header", "=== Tutti i bauli virtuali ===");
         IT.put("nsvc.list.pending", " [In attesa]");
+        IT.put("nsvc.list.pending.name", " [In attesa: %s]");
         IT.put("nsvc.list.entry", " - %s (%s slot)%s");
         IT.put("nsvc.list.entry.owner", " - %s (%s slot) [Proprietario: %s]%s");
         IT.put("nsvc.list.owner.public", "Pubblico");
@@ -493,13 +585,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         IT.put("nsvc.error.no_permission_save", "Non hai i permessi per salvare i dati!");
         IT.put("nsvc.save.success", "Tutti i dati dei bauli virtuali sono stati salvati con successo!");
         IT.put("nsvc.save.failed", "Salvataggio fallito! Controlla il registro della console.");
-        IT.put("nsvc.usage.basic", "Utilizzo: /NSvc <destinazione> <azione> [argomenti...]");
+        IT.put("nsvc.usage.basic", "Utilizzo: /NSvc <azione> [argomenti...]   (vecchio: /NSvc <destinazione> <azione> [argomenti...])");
         IT.put("nsvc.usage.save", "  /NSvc save - Salva manualmente tutti i dati (admin)");
         IT.put("nsvc.usage.hint_allplayer", "Suggerimento: 'allplayer' è una parola chiave riservata per bersagli pubblici.");
         IT.put("nsvc.usage.hint_allplayer_conflict", "      Per bersagliare un giocatore chiamato 'allplayer', usa 'allplayer(playername)'.");
-        IT.put("nsvc.usage.create", "Utilizzo: /NSvc <destinazione> create <nome> [small|large]");
-        IT.put("nsvc.usage.open", "Utilizzo: /NSvc <destinazione> open <nome>");
-        IT.put("nsvc.usage.delete", "Utilizzo: /NSvc <destinazione> delete <nome> [close]");
+        IT.put("nsvc.usage.create", "Utilizzo: /NSvc create <nome> [small|large]   (pubblica: /NSvc pcreate)");
+        IT.put("nsvc.usage.open", "Utilizzo: /NSvc open <nome>   (pubblica: /NSvc popen)");
+        IT.put("nsvc.usage.delete", "Utilizzo: /NSvc delete <nome> [close]   (pubblica: /NSvc pdelete)");
         IT.put("nsvc.error.player_offline", "Il giocatore '%s' è offline o non esiste.");
         IT.put("nsvc.error.unknown_action", "Azione sconosciuta: %s");
         IT.put("nsvc.error.only_player", "Solo i giocatori possono aprire bauli.");
@@ -523,6 +615,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         IT.put("nsvc.help.new.11", "/NSvc players <giocatore> <baule> delete - Elimina il baule di un giocatore");
         IT.put("nsvc.help.new.12", "/NSvc players <giocatore> <baule> create [small|large] - Crea un baule per un giocatore");
         IT.put("nsvc.help.new.13", "/NSvc <giocatore> open|create|delete|remove <baule> - Scorciatoia per il ramo players");
+        IT.put("nsvc.help.new.14", "/NSvc save - Salva manualmente tutti i dati delle casse (admin)");
+        IT.put("nsvc.help.new.15", "/NSvc plist - Elenca tutte le casse pubbliche | 'allplayer' significa pubblica");
+        IT.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - Mostra questa guida (cliccabile)");
+        IT.put("nsvc.help.new.17", "/NSvc transfer <cassa> <destinazione> | /NSvc name <cassa> transfer <destinazione> - Trasferisci la proprietà");
+        IT.put("nsvc.help.new.18", "/NSvc players <giocatore> <cassa> transfer <destinazione> - Trasferisci la cassa di un giocatore");
+        IT.put("nsvc.error.no_permission_transfer", "Non hai il permesso di trasferire la cassa '%s'!");
+        IT.put("nsvc.error.cannot_transfer_public", "La cassa '%s' è pubblica e non può essere trasferita!");
+        IT.put("nsvc.error.transfer_to_self", "La cassa appartiene già a '%s'!");
+        IT.put("nsvc.transfer.success", "La cassa '%s' è stata trasferita a '%s'.");
         IT.put("nsvc.help.old.header", "=== Vecchi comandi NSvc ===");
         IT.put("nsvc.help.old.1", "/NSvc <destinazione> create <nome> [small|large]");
         IT.put("nsvc.help.old.2", "/NSvc <destinazione> open <nome>");
@@ -557,6 +658,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         PT.put("nsvc.list.header", "=== Lista de Baús Virtuais (%s) ===");
         PT.put("nsvc.list.all.header", "=== Todos os baús virtuais ===");
         PT.put("nsvc.list.pending", " [Aguardando]");
+        PT.put("nsvc.list.pending.name", " [Aguardando: %s]");
         PT.put("nsvc.list.entry", " - %s (%s slots)%s");
         PT.put("nsvc.list.entry.owner", " - %s (%s slots) [Proprietário: %s]%s");
         PT.put("nsvc.list.owner.public", "Público");
@@ -564,13 +666,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         PT.put("nsvc.error.no_permission_save", "Você não tem permissão para salvar dados!");
         PT.put("nsvc.save.success", "Todos os dados dos baús virtuais foram salvos com sucesso!");
         PT.put("nsvc.save.failed", "Falha ao salvar! Verifique o log do console.");
-        PT.put("nsvc.usage.basic", "Uso: /NSvc <alvo> <ação> [argumentos...]");
+        PT.put("nsvc.usage.basic", "Uso: /NSvc <ação> [argumentos...]   (antigo: /NSvc <alvo> <ação> [argumentos...])");
         PT.put("nsvc.usage.save", "  /NSvc save - Salvar manualmente todos os dados (admin)");
         PT.put("nsvc.usage.hint_allplayer", "Dica: 'allplayer' é uma palavra reservada para alvos públicos.");
         PT.put("nsvc.usage.hint_allplayer_conflict", "      Para atingir um jogador chamado 'allplayer', use 'allplayer(playername)'.");
-        PT.put("nsvc.usage.create", "Uso: /NSvc <alvo> create <nome> [small|large]");
-        PT.put("nsvc.usage.open", "Uso: /NSvc <alvo> open <nome>");
-        PT.put("nsvc.usage.delete", "Uso: /NSvc <alvo> delete <nome> [close]");
+        PT.put("nsvc.usage.create", "Uso: /NSvc create <nome> [small|large]   (público: /NSvc pcreate)");
+        PT.put("nsvc.usage.open", "Uso: /NSvc open <nome>   (público: /NSvc popen)");
+        PT.put("nsvc.usage.delete", "Uso: /NSvc delete <nome> [close]   (público: /NSvc pdelete)");
         PT.put("nsvc.error.player_offline", "O jogador '%s' está offline ou não existe.");
         PT.put("nsvc.error.unknown_action", "Ação desconhecida: %s");
         PT.put("nsvc.error.only_player", "Apenas jogadores podem abrir baús.");
@@ -594,6 +696,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         PT.put("nsvc.help.new.11", "/NSvc players <jogador> <baú> delete - Excluir o baú de um jogador");
         PT.put("nsvc.help.new.12", "/NSvc players <jogador> <baú> create [small|large] - Criar um baú para um jogador");
         PT.put("nsvc.help.new.13", "/NSvc <jogador> open|create|delete|remove <baú> - Atalho para o ramo players");
+        PT.put("nsvc.help.new.14", "/NSvc save - Salvar manualmente todos os dados dos baús (admin)");
+        PT.put("nsvc.help.new.15", "/NSvc plist - Listar todos os baús públicos | 'allplayer' significa público");
+        PT.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - Mostrar esta ajuda (clicável)");
+        PT.put("nsvc.help.new.17", "/NSvc transfer <baú> <alvo> | /NSvc name <baú> transfer <alvo> - Transferir propriedade do baú");
+        PT.put("nsvc.help.new.18", "/NSvc players <jogador> <baú> transfer <alvo> - Transferir o baú de um jogador");
+        PT.put("nsvc.error.no_permission_transfer", "Você não tem permissão para transferir o baú '%s'!");
+        PT.put("nsvc.error.cannot_transfer_public", "O baú '%s' é público e não pode ser transferido!");
+        PT.put("nsvc.error.transfer_to_self", "O baú já pertence a '%s'!");
+        PT.put("nsvc.transfer.success", "O baú '%s' foi transferido para '%s'.");
         PT.put("nsvc.help.old.header", "=== Comandos antigos NSvc ===");
         PT.put("nsvc.help.old.1", "/NSvc <alvo> create <nome> [small|large]");
         PT.put("nsvc.help.old.2", "/NSvc <alvo> open <nome>");
@@ -628,6 +739,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         FR.put("nsvc.list.header", "=== Liste des Coffres Virtuels (%s) ===");
         FR.put("nsvc.list.all.header", "=== Tous les coffres virtuels ===");
         FR.put("nsvc.list.pending", " [En attente]");
+        FR.put("nsvc.list.pending.name", " [En attente : %s]");
         FR.put("nsvc.list.entry", " - %s (%s emplacements)%s");
         FR.put("nsvc.list.entry.owner", " - %s (%s emplacements) [Propriétaire : %s]%s");
         FR.put("nsvc.list.owner.public", "Public");
@@ -635,13 +747,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         FR.put("nsvc.error.no_permission_save", "Vous n'avez pas la permission de sauvegarder les données !");
         FR.put("nsvc.save.success", "Toutes les données des coffres virtuels ont été sauvegardées avec succès !");
         FR.put("nsvc.save.failed", "Échec de la sauvegarde ! Veuillez consulter la console.");
-        FR.put("nsvc.usage.basic", "Utilisation: /NSvc <cible> <action> [arguments...]");
+        FR.put("nsvc.usage.basic", "Utilisation: /NSvc <action> [arguments...]   (ancien : /NSvc <cible> <action> [arguments...])");
         FR.put("nsvc.usage.save", "  /NSvc save - Sauvegarder manuellement toutes les données (admin)");
         FR.put("nsvc.usage.hint_allplayer", "Astuce: 'allplayer' est un mot-clé réservé pour une cible publique.");
         FR.put("nsvc.usage.hint_allplayer_conflict", "      Pour cibler un joueur nommé 'allplayer', utilisez 'allplayer(playername)'.");
-        FR.put("nsvc.usage.create", "Utilisation: /NSvc <cible> create <nom> [small|large]");
-        FR.put("nsvc.usage.open", "Utilisation: /NSvc <cible> open <nom>");
-        FR.put("nsvc.usage.delete", "Utilisation: /NSvc <cible> delete <nom> [close]");
+        FR.put("nsvc.usage.create", "Utilisation: /NSvc create <nom> [small|large]   (public : /NSvc pcreate)");
+        FR.put("nsvc.usage.open", "Utilisation: /NSvc open <nom>   (public : /NSvc popen)");
+        FR.put("nsvc.usage.delete", "Utilisation: /NSvc delete <nom> [close]   (public : /NSvc pdelete)");
         FR.put("nsvc.error.player_offline", "Le joueur '%s' est hors ligne ou n'existe pas.");
         FR.put("nsvc.error.unknown_action", "Action inconnue: %s");
         FR.put("nsvc.error.only_player", "Seuls les joueurs peuvent ouvrir des coffres.");
@@ -665,6 +777,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         FR.put("nsvc.help.new.11", "/NSvc players <joueur> <coffre> delete - Supprimer le coffre d'un joueur");
         FR.put("nsvc.help.new.12", "/NSvc players <joueur> <coffre> create [small|large] - Créer un coffre pour un joueur");
         FR.put("nsvc.help.new.13", "/NSvc <joueur> open|create|delete|remove <coffre> - Raccourci pour la branche players");
+        FR.put("nsvc.help.new.14", "/NSvc save - Sauvegarder manuellement toutes les données des coffres (admin)");
+        FR.put("nsvc.help.new.15", "/NSvc plist - Lister tous les coffres publics | 'allplayer' signifie public");
+        FR.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - Afficher cette aide (cliquable)");
+        FR.put("nsvc.help.new.17", "/NSvc transfer <coffre> <cible> | /NSvc name <coffre> transfer <cible> - Transférer la propriété du coffre");
+        FR.put("nsvc.help.new.18", "/NSvc players <joueur> <coffre> transfer <cible> - Transférer le coffre d'un joueur");
+        FR.put("nsvc.error.no_permission_transfer", "Vous n'avez pas la permission de transférer le coffre '%s' !");
+        FR.put("nsvc.error.cannot_transfer_public", "Le coffre '%s' est public et ne peut pas être transféré !");
+        FR.put("nsvc.error.transfer_to_self", "Le coffre appartient déjà à '%s' !");
+        FR.put("nsvc.transfer.success", "Le coffre '%s' a été transféré à '%s'.");
         FR.put("nsvc.help.old.header", "=== Anciennes commandes NSvc ===");
         FR.put("nsvc.help.old.1", "/NSvc <cible> create <nom> [small|large]");
         FR.put("nsvc.help.old.2", "/NSvc <cible> open <nom>");
@@ -699,6 +820,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         KO.put("nsvc.list.header", "=== 가상 상자 목록 (%s) ===");
         KO.put("nsvc.list.all.header", "=== 모든 가상 상자 ===");
         KO.put("nsvc.list.pending", " [대기 중]");
+        KO.put("nsvc.list.pending.name", " [대기 중: %s]");
         KO.put("nsvc.list.entry", " - %s (%s 슬롯)%s");
         KO.put("nsvc.list.entry.owner", " - %s (%s 슬롯) [소유자: %s]%s");
         KO.put("nsvc.list.owner.public", "공용");
@@ -706,13 +828,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         KO.put("nsvc.error.no_permission_save", "데이터 저장 권한이 없습니다!");
         KO.put("nsvc.save.success", "모든 가상 상자 데이터가 성공적으로 저장되었습니다!");
         KO.put("nsvc.save.failed", "저장 실패! 콘솔 로그를 확인하세요.");
-        KO.put("nsvc.usage.basic", "사용법: /NSvc <대상> <작업> [인수...]");
+        KO.put("nsvc.usage.basic", "사용법: /NSvc <작업> [인수...]   (이전: /NSvc <대상> <작업> [인수...])");
         KO.put("nsvc.usage.save", "  /NSvc save - 모든 데이터 수동 저장 (관리자)");
         KO.put("nsvc.usage.hint_allplayer", "힌트: 'allplayer'는 공용 대상을 위한 예약어입니다.");
         KO.put("nsvc.usage.hint_allplayer_conflict", "      'allplayer'라는 이름의 플레이어를 대상으로 하려면 'allplayer(playername)'을 사용하세요.");
-        KO.put("nsvc.usage.create", "사용법: /NSvc <대상> create <이름> [small|large]");
-        KO.put("nsvc.usage.open", "사용법: /NSvc <대상> open <이름>");
-        KO.put("nsvc.usage.delete", "사용법: /NSvc <대상> delete <이름> [close]");
+        KO.put("nsvc.usage.create", "사용법: /NSvc create <이름> [small|large]   (공용: /NSvc pcreate)");
+        KO.put("nsvc.usage.open", "사용법: /NSvc open <이름>   (공용: /NSvc popen)");
+        KO.put("nsvc.usage.delete", "사용법: /NSvc delete <이름> [close]   (공용: /NSvc pdelete)");
         KO.put("nsvc.error.player_offline", "플레이어 '%s'이(가) 오프라인 상태이거나 존재하지 않습니다.");
         KO.put("nsvc.error.unknown_action", "알 수 없는 작업: %s");
         KO.put("nsvc.error.only_player", "플레이어만 상자를 열 수 있습니다.");
@@ -736,6 +858,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         KO.put("nsvc.help.new.11", "/NSvc players <플레이어> <상자> delete - 플레이어의 상자 삭제");
         KO.put("nsvc.help.new.12", "/NSvc players <플레이어> <상자> create [small|large] - 플레이어를 위한 상자 생성");
         KO.put("nsvc.help.new.13", "/NSvc <플레이어> open|create|delete|remove <상자> - players 분기 단축");
+        KO.put("nsvc.help.new.14", "/NSvc save - 모든 상자 데이터 수동 저장 (관리자)");
+        KO.put("nsvc.help.new.15", "/NSvc plist - 모든 공용 상자 목록 | 'allplayer'는 공용을 의미");
+        KO.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - 이 도움말 표시 (클릭 가능)");
+        KO.put("nsvc.help.new.17", "/NSvc transfer <상자> <대상> | /NSvc name <상자> transfer <대상> - 상자 소유권 양도");
+        KO.put("nsvc.help.new.18", "/NSvc players <플레이어> <상자> transfer <대상> - 플레이어의 상자 양도");
+        KO.put("nsvc.error.no_permission_transfer", "상자 '%s'을(를) 양도할 권한이 없습니다!");
+        KO.put("nsvc.error.cannot_transfer_public", "상자 '%s'은(는) 공용 상자라서 양도할 수 없습니다!");
+        KO.put("nsvc.error.transfer_to_self", "상자는 이미 '%s'의 소유입니다!");
+        KO.put("nsvc.transfer.success", "상자 '%s'을(를) '%s'에게 양도했습니다.");
         KO.put("nsvc.help.old.header", "=== NSvc 이전 명령어 ===");
         KO.put("nsvc.help.old.1", "/NSvc <대상> create <이름> [small|large]");
         KO.put("nsvc.help.old.2", "/NSvc <대상> open <이름>");
@@ -770,6 +901,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         RU.put("nsvc.list.header", "=== Список виртуальных сундуков (%s) ===");
         RU.put("nsvc.list.all.header", "=== Все виртуальные сундуки ===");
         RU.put("nsvc.list.pending", " [Ожидает]");
+        RU.put("nsvc.list.pending.name", " [Ожидает: %s]");
         RU.put("nsvc.list.entry", " - %s (%s слотов)%s");
         RU.put("nsvc.list.entry.owner", " - %s (%s слотов) [Владелец: %s]%s");
         RU.put("nsvc.list.owner.public", "Публичный");
@@ -777,13 +909,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         RU.put("nsvc.error.no_permission_save", "У вас нет разрешения на сохранение данных!");
         RU.put("nsvc.save.success", "Все данные виртуальных сундуков успешно сохранены!");
         RU.put("nsvc.save.failed", "Сохранение не удалось! Проверьте журнал консоли.");
-        RU.put("nsvc.usage.basic", "Использование: /NSvc <цель> <действие> [аргументы...]");
+        RU.put("nsvc.usage.basic", "Использование: /NSvc <действие> [аргументы...]   (старый: /NSvc <цель> <действие> [аргументы...])");
         RU.put("nsvc.usage.save", "  /NSvc save - Вручную сохранить все данные (админ)");
         RU.put("nsvc.usage.hint_allplayer", "Подсказка: 'allplayer' — зарезервированное ключевое слово для публичной цели.");
         RU.put("nsvc.usage.hint_allplayer_conflict", "      Чтобы нацелиться на игрока с именем 'allplayer', используйте 'allplayer(playername)'.");
-        RU.put("nsvc.usage.create", "Использование: /NSvc <цель> create <имя> [small|large]");
-        RU.put("nsvc.usage.open", "Использование: /NSvc <цель> open <имя>");
-        RU.put("nsvc.usage.delete", "Использование: /NSvc <цель> delete <имя> [close]");
+        RU.put("nsvc.usage.create", "Использование: /NSvc create <имя> [small|large]   (публичный: /NSvc pcreate)");
+        RU.put("nsvc.usage.open", "Использование: /NSvc open <имя>   (публичный: /NSvc popen)");
+        RU.put("nsvc.usage.delete", "Использование: /NSvc delete <имя> [close]   (публичный: /NSvc pdelete)");
         RU.put("nsvc.error.player_offline", "Игрок '%s' не в сети или не существует.");
         RU.put("nsvc.error.unknown_action", "Неизвестное действие: %s");
         RU.put("nsvc.error.only_player", "Только игроки могут открывать сундуки.");
@@ -807,6 +939,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         RU.put("nsvc.help.new.11", "/NSvc players <игрок> <сундук> delete - Удалить сундук игрока");
         RU.put("nsvc.help.new.12", "/NSvc players <игрок> <сундук> create [small|large] - Создать сундук для игрока");
         RU.put("nsvc.help.new.13", "/NSvc <игрок> open|create|delete|remove <сундук> - Сокращение для ветки players");
+        RU.put("nsvc.help.new.14", "/NSvc save - Вручную сохранить все данные сундуков (админ)");
+        RU.put("nsvc.help.new.15", "/NSvc plist - Список всех публичных сундуков | 'allplayer' означает публичный");
+        RU.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - Показать эту справку (с кликом)");
+        RU.put("nsvc.help.new.17", "/NSvc transfer <сундук> <цель> | /NSvc name <сундук> transfer <цель> - Передать право владения");
+        RU.put("nsvc.help.new.18", "/NSvc players <игрок> <сундук> transfer <цель> - Передать сундук игрока");
+        RU.put("nsvc.error.no_permission_transfer", "У вас нет разрешения передать сундук '%s'!");
+        RU.put("nsvc.error.cannot_transfer_public", "Сундук '%s' является публичным и не может быть передан!");
+        RU.put("nsvc.error.transfer_to_self", "Сундук уже принадлежит '%s'!");
+        RU.put("nsvc.transfer.success", "Сундук '%s' передан игроку '%s'.");
         RU.put("nsvc.help.old.header", "=== Старые команды NSvc ===");
         RU.put("nsvc.help.old.1", "/NSvc <цель> create <имя> [small|large]");
         RU.put("nsvc.help.old.2", "/NSvc <цель> open <имя>");
@@ -841,6 +982,7 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         LZH.put("nsvc.list.header", "=== 虛擬箱錄 (%s) ===");
         LZH.put("nsvc.list.all.header", "=== 所有虛擬箱 ===");
         LZH.put("nsvc.list.pending", " [待刪]");
+        LZH.put("nsvc.list.pending.name", " [待刪: %s]");
         LZH.put("nsvc.list.entry", " - %s (%s 格)%s");
         LZH.put("nsvc.list.entry.owner", " - %s (%s 格) [主: %s]%s");
         LZH.put("nsvc.list.owner.public", "公");
@@ -848,13 +990,13 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         LZH.put("nsvc.error.no_permission_save", "汝無權存檔也！");
         LZH.put("nsvc.save.success", "所有虛擬箱檔已存成矣！");
         LZH.put("nsvc.save.failed", "存檔敗矣！請視終端誌。");
-        LZH.put("nsvc.usage.basic", "用法: /NSvc <標> <作> [參...]");
+        LZH.put("nsvc.usage.basic", "用法: /NSvc <作> [參...]   （舊法: /NSvc <標> <作> [參...]）");
         LZH.put("nsvc.usage.save", "  /NSvc save - 手動存檔（管者）");
         LZH.put("nsvc.usage.hint_allplayer", "提示: 'allplayer' 乃公標之預留詞。");
         LZH.put("nsvc.usage.hint_allplayer_conflict", "      若欲標名 'allplayer' 之玩家，用 'allplayer(playername)'。");
-        LZH.put("nsvc.usage.create", "用法: /NSvc <標> create <名> [small|large]");
-        LZH.put("nsvc.usage.open", "用法: /NSvc <標> open <名>");
-        LZH.put("nsvc.usage.delete", "用法: /NSvc <標> delete <名> [close]");
+        LZH.put("nsvc.usage.create", "用法: /NSvc create <名> [small|large]   （公箱: /NSvc pcreate）");
+        LZH.put("nsvc.usage.open", "用法: /NSvc open <名>   （公箱: /NSvc popen）");
+        LZH.put("nsvc.usage.delete", "用法: /NSvc delete <名> [close]   （公箱: /NSvc pdelete）");
         LZH.put("nsvc.error.player_offline", "玩家 '%s' 不在線或未存。");
         LZH.put("nsvc.error.unknown_action", "未知之作: %s");
         LZH.put("nsvc.error.only_player", "唯玩家可啟箱。");
@@ -878,6 +1020,15 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         LZH.put("nsvc.help.new.11", "/NSvc players <玩家> <箱> delete - 刪玩家箱");
         LZH.put("nsvc.help.new.12", "/NSvc players <玩家> <箱> create [small|large] - 為玩家創箱");
         LZH.put("nsvc.help.new.13", "/NSvc <玩家> open|create|delete|remove <箱> - players 支簡");
+        LZH.put("nsvc.help.new.14", "/NSvc save - 手動存諸箱之檔（管者）");
+        LZH.put("nsvc.help.new.15", "/NSvc plist - 列諸公箱 | 'allplayer' 者公也");
+        LZH.put("nsvc.help.new.16", "/NSvc help|newhelp|oldhelp - 示此助（可點）");
+        LZH.put("nsvc.help.new.17", "/NSvc transfer <箱> <標> | /NSvc name <箱> transfer <標> - 移箱之權");
+        LZH.put("nsvc.help.new.18", "/NSvc players <玩家> <箱> transfer <標> - 移玩家之箱");
+        LZH.put("nsvc.error.no_permission_transfer", "汝無權移箱 '%s' 也！");
+        LZH.put("nsvc.error.cannot_transfer_public", "箱 '%s' 乃公箱，不可移也！");
+        LZH.put("nsvc.error.transfer_to_self", "此箱本屬 '%s' 也！");
+        LZH.put("nsvc.transfer.success", "箱 '%s' 已移予 '%s'。");
         LZH.put("nsvc.help.old.header", "=== NSvc 舊令 ===");
         LZH.put("nsvc.help.old.1", "/NSvc <標> create <名> [small|large]");
         LZH.put("nsvc.help.old.2", "/NSvc <標> open <名>");
@@ -897,39 +1048,10 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
         if (player != null) {
             lang = player.getClientOptions().language().toLowerCase();
         }
-        Map<String, String> map;
 
-        // 按语言代码选择映射
-        if (lang.startsWith("zh_cn")) {
-            map = ZH_CN;
-        } else if (lang.startsWith("zh_tw") || lang.startsWith("zh_hk") || lang.startsWith("zh_mo")) {
-            map = ZH_TW;
-        } else if (lang.startsWith("zh")) {
-            map = ZH_CN; // 其他中文变体默认简体
-        } else if (lang.startsWith("ja")) {
-            map = JA;
-        } else if (lang.startsWith("de")) {
-            map = DE;
-        } else if (lang.startsWith("es")) {
-            map = ES;
-        } else if (lang.startsWith("it")) {
-            map = IT;
-        } else if (lang.startsWith("pt")) {
-            map = PT;
-        } else if (lang.startsWith("fr")) {
-            map = FR;
-        } else if (lang.startsWith("ko")) {
-            map = KO;
-        } else if (lang.startsWith("ru")) {
-            map = RU;
-        } else if (lang.startsWith("lzh")) {
-            map = LZH;
-        } else {
-            map = EN; // 默认英文
-        }
-
+        Map<String, String> map = resolveLang(lang);
         String pattern = map.getOrDefault(key, EN.getOrDefault(key, key));
-        return Text.literal(String.format(pattern, args));
+        return Text.literal(format(pattern, args));
     }
 
     /**
@@ -937,5 +1059,106 @@ ZH_CN.put("nsvc.help.new.18", "/NSvc players <玩家> <箱子> transfer <目标>
      */
     public static Text translate(String key, Object... args) {
         return translate(null, key, args);
+    }
+
+    /**
+     * 按语言代码挑选字典。找不到的返回英文。
+     * 注意：先做 zh 变体判断（zh_tw / zh_hk / zh_mo 走繁体），其余中文走简体。
+     */
+    private static Map<String, String> resolveLang(String lang) {
+        for (Map.Entry<String, Map<String, String>> e : LANGUAGES.entrySet()) {
+            if (lang.startsWith(e.getKey())) {
+                return e.getValue();
+            }
+        }
+        // 一些常见的非标准代码兜底
+        if (lang.startsWith("zh_hk") || lang.startsWith("zh_mo")) return ZH_TW;
+        if (lang.startsWith("zh")) return ZH_CN;
+        if (lang.startsWith("ja")) return JA;
+        if (lang.startsWith("de")) return DE;
+        if (lang.startsWith("es")) return ES;
+        if (lang.startsWith("it")) return IT;
+        if (lang.startsWith("pt")) return PT;
+        if (lang.startsWith("fr")) return FR;
+        if (lang.startsWith("ko")) return KO;
+        if (lang.startsWith("ru")) return RU;
+        if (lang.startsWith("lzh")) return LZH;
+        return EN;
+    }
+
+    /**
+     * 安全的 %s 替换。
+     *
+     * <p>原实现直接调用 {@code String.format(pattern, args)}，一旦玩家名或箱子名中含有
+     * {@code %}（例如 {@code 100%player}），就会抛出 MissingFormatArgumentException /
+     * UnknownFormatConversionException，直接让命令报错。这里改为按占位符逐个替换，
+     * 文本中多余的 {@code %} 会作为普通字符保留。
+     */
+    private static String format(String pattern, Object... args) {
+        if (args == null || args.length == 0) {
+            return pattern;
+        }
+        java.util.regex.Matcher m = FORMAT_SPEC.matcher(pattern);
+        StringBuilder sb = new StringBuilder(pattern.length() + 16);
+        int last = 0;
+        int index = 0;
+        while (m.find()) {
+            sb.append(pattern, last, m.start());
+            last = m.end();
+            String conversion = m.group(1);
+            if ("%".equals(conversion)) {
+                sb.append('%');
+                continue;
+            }
+            if (("s".equals(conversion) || "S".equals(conversion) || "d".equals(conversion)) && index < args.length) {
+                String value = String.valueOf(args[index++]);
+                sb.append("S".equals(conversion) ? value.toUpperCase() : value);
+                continue;
+            }
+            // 不支持的占位符或参数不足：原样输出
+            sb.append(m.group());
+        }
+        sb.append(pattern, last, pattern.length());
+        return sb.toString();
+    }
+
+    /**
+     * 启动时校验：每种语言的键集合与英文一致，且每种语言的占位符个数与英文一致。
+     * 任何不一致都直接抛异常，避免翻译遗漏在运行时才以原始 key 的形式暴露给玩家。
+     */
+    private static void validate() {
+        for (String code : LANGUAGES.keySet()) {
+            if ("en_us".equals(code)) continue;
+            Map<String, String> lang = LANGUAGES.get(code);
+            for (String key : EN.keySet()) {
+                if (!lang.containsKey(key)) {
+                    throw new IllegalStateException("I18n: 语言 " + code + " 缺少键 " + key);
+                }
+            }
+            for (String key : lang.keySet()) {
+                if (!EN.containsKey(key)) {
+                    throw new IllegalStateException("I18n: 语言 " + code + " 有多余键 " + key);
+                }
+                int want = countSpec(EN.get(key));
+                int got = countSpec(lang.get(key));
+                if (want != got) {
+                    throw new IllegalStateException(
+                        "I18n: 语言 " + code + " 的键 " + key + " 占位符数量不一致（英文 " + want + "，该语言 " + got + "）");
+                }
+            }
+        }
+    }
+
+    /** 统计格式串里 %s / %d 的个数（%% 不计入）。 */
+    private static int countSpec(String pattern) {
+        int n = 0;
+        java.util.regex.Matcher m = FORMAT_SPEC.matcher(pattern);
+        while (m.find()) {
+            String c = m.group(1);
+            if (!"%".equals(c)) {
+                n++;
+            }
+        }
+        return n;
     }
 }
