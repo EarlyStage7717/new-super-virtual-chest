@@ -2,9 +2,12 @@ package afkx.nsvc;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.command.permission.Permission;
+import net.minecraft.command.permission.PermissionLevel;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.screen.GenericContainerScreenHandler;
@@ -13,20 +16,22 @@ import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.ClickEvent;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
+import java.util.Map;
 import java.util.UUID;
-
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.Style;
 
 import static net.minecraft.server.command.CommandManager.argument;
 import static net.minecraft.server.command.CommandManager.literal;
 
 public class VirtualChestCommand {
+
     private static final long THREE_DAYS_TICKS = 72000L;
     private static final String ADMIN_TAG = "nsvc_admin";
+
+    // ==================== 参数建议 ====================
 
     private static final SuggestionProvider<ServerCommandSource> PLAYER_SUGGEST = (ctx, builder) -> {
         ctx.getSource().getServer().getPlayerManager().getPlayerList()
@@ -41,168 +46,114 @@ public class VirtualChestCommand {
         return builder.buildFuture();
     };
 
+    // ==================== 帮助条目映射 ====================
     // 帮助条目 -> 点击后填入聊天框的命令（末尾带空格，方便直接输参数）
-private static final java.util.Map<String, String> HELP_SUGGEST_MAP = java.util.Map.ofEntries(
-    // 新命令
-    java.util.Map.entry("nsvc.help.new.1", "/NSvc create "),
-    java.util.Map.entry("nsvc.help.new.2", "/NSvc pcreate "),
-    java.util.Map.entry("nsvc.help.new.3", "/NSvc open "),
-    java.util.Map.entry("nsvc.help.new.4", "/NSvc delete "),
-    java.util.Map.entry("nsvc.help.new.5", "/NSvc pdelete "),
-    java.util.Map.entry("nsvc.help.new.6", "/NSvc list"),
-    java.util.Map.entry("nsvc.help.new.7", "/NSvc list "),
-    java.util.Map.entry("nsvc.help.new.8", "/NSvc mlist"),
-    java.util.Map.entry("nsvc.help.new.9", "/NSvc players "),
-    java.util.Map.entry("nsvc.help.new.10", "/NSvc players  open "),
-    java.util.Map.entry("nsvc.help.new.11", "/NSvc players  delete "),
-    java.util.Map.entry("nsvc.help.new.12", "/NSvc players  create "),
-    java.util.Map.entry("nsvc.help.new.13", "/NSvc "),
-    java.util.Map.entry("nsvc.help.new.17", "/NSvc transfer "),
-    java.util.Map.entry("nsvc.help.new.18", "/NSvc players  transfer "),
-    // 旧命令
-    java.util.Map.entry("nsvc.help.old.1", "/NSvc  create "),
-    java.util.Map.entry("nsvc.help.old.2", "/NSvc  open "),
-    java.util.Map.entry("nsvc.help.old.3", "/NSvc  delete "),
-    java.util.Map.entry("nsvc.help.old.4", "/NSvc  list")
-);
+    private static final Map<String, String> HELP_SUGGEST_MAP = Map.ofEntries(
+        // 新命令
+        Map.entry("nsvc.help.new.1", "/NSvc create "),
+        Map.entry("nsvc.help.new.2", "/NSvc pcreate "),
+        Map.entry("nsvc.help.new.3", "/NSvc open "),
+        Map.entry("nsvc.help.new.4", "/NSvc delete "),
+        Map.entry("nsvc.help.new.5", "/NSvc pdelete "),
+        Map.entry("nsvc.help.new.6", "/NSvc list"),
+        Map.entry("nsvc.help.new.7", "/NSvc list "),
+        Map.entry("nsvc.help.new.8", "/NSvc mlist"),
+        Map.entry("nsvc.help.new.9", "/NSvc players "),
+        Map.entry("nsvc.help.new.10", "/NSvc players  open "),
+        Map.entry("nsvc.help.new.11", "/NSvc players  delete "),
+        Map.entry("nsvc.help.new.12", "/NSvc players  create "),
+        Map.entry("nsvc.help.new.13", "/NSvc "),
+        Map.entry("nsvc.help.new.14", "/NSvc save"),
+        Map.entry("nsvc.help.new.15", "/NSvc plist"),
+        Map.entry("nsvc.help.new.16", "/NSvc help"),
+        Map.entry("nsvc.help.new.17", "/NSvc transfer "),
+        Map.entry("nsvc.help.new.18", "/NSvc players  transfer "),
+        // 旧命令
+        Map.entry("nsvc.help.old.1", "/NSvc  create "),
+        Map.entry("nsvc.help.old.2", "/NSvc  open "),
+        Map.entry("nsvc.help.old.3", "/NSvc  delete "),
+        Map.entry("nsvc.help.old.4", "/NSvc  list")
+    );
 
+    private static final String[] HELP_NEW_KEYS = {
+        "nsvc.help.new.header",
+        "nsvc.help.new.1", "nsvc.help.new.2", "nsvc.help.new.3", "nsvc.help.new.4",
+        "nsvc.help.new.5", "nsvc.help.new.6", "nsvc.help.new.7", "nsvc.help.new.8",
+        "nsvc.help.new.9", "nsvc.help.new.10", "nsvc.help.new.11", "nsvc.help.new.12",
+        "nsvc.help.new.13", "nsvc.help.new.14", "nsvc.help.new.15", "nsvc.help.new.16",
+        "nsvc.help.new.17", "nsvc.help.new.18"
+    };
+
+    private static final String[] HELP_OLD_KEYS = {
+        "nsvc.help.old.header",
+        "nsvc.help.old.1", "nsvc.help.old.2", "nsvc.help.old.3", "nsvc.help.old.4"
+    };
+
+    // ==================== 命令执行器类型 ====================
+
+    @FunctionalInterface
+    private interface SizeExecutor {
+        int run(CommandContext<ServerCommandSource> ctx, String size) throws CommandSyntaxException;
+    }
+
+    @FunctionalInterface
+    private interface DeleteExecutor {
+        int run(CommandContext<ServerCommandSource> ctx, boolean cancel) throws CommandSyntaxException;
+    }
+
+    // ==================== 注册 ====================
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
         dispatcher.register(literal("NSvc")
-            // =========================================================
-            // save
-            // =========================================================
+            // ---- save ----
             .then(literal("save").executes(VirtualChestCommand::saveData))
 
-            // =========================================================
-            // help 系列
-            // =========================================================
-            // 隐藏式 help 入口：Tab 不提示，输入正确可执行
-// 必须放在所有 literal 子命令的最后，否则会挡住 create/open 等正常命令
-.then(argument("helpArg", StringArgumentType.word())
-    .executes(ctx -> {
-        String input = StringArgumentType.getString(ctx, "helpArg").toLowerCase();
-        return switch (input) {
-            case "help", "-help", "--help", "h" -> showHelp(ctx, "all");
-            case "oldhelp", "-oldhelp", "--oldhelp", "ohelp", "-ohelp", "--ohelp" -> showHelp(ctx, "old");
-            case "newhelp", "-newhelp", "--newhelp", "nhelp", "-nhelp", "--nhelp" -> showHelp(ctx, "new");
-            default -> 0; // 不匹配则静默失败，相当于命令不存在
-        };
-    })
-)
+            // ---- create / mcreate / pcreate / padd ----
+            .then(createWithSize("create",  VirtualChestCommand::createOwnChest))
+            .then(createWithSize("mcreate", VirtualChestCommand::createOwnChest))
+            .then(createWithSize("pcreate", VirtualChestCommand::createPublicChest))
+            .then(createWithSize("padd",    VirtualChestCommand::createPublicChest))
 
-
-            // =========================================================
-            // create / mcreate（给自己创建）
-            // =========================================================
-            .then(literal("create")
-                .then(argument("name", StringArgumentType.word())
-                    .executes(ctx -> createOwnChest(ctx, "large"))
-                    .then(argument("size", StringArgumentType.word()).suggests(SIZE_SUGGEST)
-                        .executes(ctx -> createOwnChest(ctx, StringArgumentType.getString(ctx, "size"))))))
-            .then(literal("mcreate")
-                .then(argument("name", StringArgumentType.word())
-                    .executes(ctx -> createOwnChest(ctx, "large"))
-                    .then(argument("size", StringArgumentType.word()).suggests(SIZE_SUGGEST)
-                        .executes(ctx -> createOwnChest(ctx, StringArgumentType.getString(ctx, "size"))))))
-
-            // =========================================================
-            // pcreate / padd（创建公共箱子）
-            // =========================================================
-            .then(literal("pcreate")
-                .then(argument("name", StringArgumentType.word())
-                    .executes(ctx -> createPublicChest(ctx, "large"))
-                    .then(argument("size", StringArgumentType.word()).suggests(SIZE_SUGGEST)
-                        .executes(ctx -> createPublicChest(ctx, StringArgumentType.getString(ctx, "size"))))))
-            .then(literal("padd")
-                .then(argument("name", StringArgumentType.word())
-                    .executes(ctx -> createPublicChest(ctx, "large"))
-                    .then(argument("size", StringArgumentType.word()).suggests(SIZE_SUGGEST)
-                        .executes(ctx -> createPublicChest(ctx, StringArgumentType.getString(ctx, "size"))))))
-
-            // =========================================================
-            // name <chest> create/open/delete/remove/transfer
-            // =========================================================
+            // ---- name <chest> create/open/delete/remove/transfer ----
             .then(literal("name")
                 .then(argument("chest", StringArgumentType.word())
-                    .then(literal("create")
-                        .executes(ctx -> createOwnChestByName(ctx, "large"))
-                        .then(argument("size", StringArgumentType.word()).suggests(SIZE_SUGGEST)
-                            .executes(ctx -> createOwnChestByName(ctx, StringArgumentType.getString(ctx, "size")))))
+                    .then(createByName("create", VirtualChestCommand::createOwnChestByName))
                     .then(literal("open").executes(VirtualChestCommand::openChestGeneric))
-                    .then(literal("delete")
-                        .executes(ctx -> deleteChestGeneric(ctx, false))
-                        .then(literal("close").executes(ctx -> deleteChestGeneric(ctx, true))))
-                    .then(literal("remove")
-                        .executes(ctx -> deleteChestGeneric(ctx, false))
-                        .then(literal("close").executes(ctx -> deleteChestGeneric(ctx, true))))
+                    .then(deleteWithoutChest("delete", VirtualChestCommand::deleteChestGeneric))
+                    .then(deleteWithoutChest("remove", VirtualChestCommand::deleteChestGeneric))
                     .then(literal("transfer")
                         .then(argument("target", StringArgumentType.word()).suggests(PLAYER_SUGGEST)
                             .executes(VirtualChestCommand::transferChestByName)))))
 
-            // =========================================================
-            // open <chest>
-            // =========================================================
+            // ---- open / popen ----
             .then(literal("open")
                 .then(argument("chest", StringArgumentType.word())
                     .executes(VirtualChestCommand::openChestGeneric)))
-
-            // =========================================================
-            // popen <chest>
-            // =========================================================
             .then(literal("popen")
                 .then(argument("chest", StringArgumentType.word())
                     .executes(VirtualChestCommand::openPublicChest)))
 
-            // =========================================================
-            // delete / remove <chest> [close]
-            // =========================================================
-            .then(literal("delete")
-                .then(argument("chest", StringArgumentType.word())
-                    .executes(ctx -> deleteChestGeneric(ctx, false))
-                    .then(literal("close").executes(ctx -> deleteChestGeneric(ctx, true)))))
-            .then(literal("remove")
-                .then(argument("chest", StringArgumentType.word())
-                    .executes(ctx -> deleteChestGeneric(ctx, false))
-                    .then(literal("close").executes(ctx -> deleteChestGeneric(ctx, true)))))
+            // ---- delete / remove / premove / pdelete ----
+            .then(deleteWithClose("delete",  VirtualChestCommand::deleteChestGeneric))
+            .then(deleteWithClose("remove",  VirtualChestCommand::deleteChestGeneric))
+            .then(deleteWithClose("premove", VirtualChestCommand::deletePublicChest))
+            .then(deleteWithClose("pdelete", VirtualChestCommand::deletePublicChest))
 
-            // =========================================================
-            // premove / pdelete <chest> [close]
-            // =========================================================
-            .then(literal("premove")
-                .then(argument("chest", StringArgumentType.word())
-                    .executes(ctx -> deletePublicChest(ctx, false))
-                    .then(literal("close").executes(ctx -> deletePublicChest(ctx, true)))))
-            .then(literal("pdelete")
-                .then(argument("chest", StringArgumentType.word())
-                    .executes(ctx -> deletePublicChest(ctx, false))
-                    .then(literal("close").executes(ctx -> deletePublicChest(ctx, true)))))
-
-            // =========================================================
-            // transfer <chest> <target>
-            // =========================================================
+            // ---- transfer <chest> <target> ----
             .then(literal("transfer")
                 .then(argument("chest", StringArgumentType.word())
                     .then(argument("target", StringArgumentType.word()).suggests(PLAYER_SUGGEST)
                         .executes(VirtualChestCommand::transferChestSelf))))
 
-            // =========================================================
-            // list [玩家]
-            // =========================================================
+            // ---- list / plist / mlist ----
             .then(literal("list")
                 .executes(VirtualChestCommand::listAllChests)
                 .then(argument("player", StringArgumentType.word()).suggests(PLAYER_SUGGEST)
                     .executes(VirtualChestCommand::listFromPlayerArg)))
-
-            // plist（公共）
             .then(literal("plist").executes(VirtualChestCommand::listPublicChests))
-
-            // mlist（自己）
             .then(literal("mlist").executes(VirtualChestCommand::listOwnChests))
 
-            // =========================================================
-            // players <玩家> list/open/create/delete/remove/transfer
-            // =========================================================
+            // ---- players <player> ... ----
             .then(literal("players")
                 .then(argument("player", StringArgumentType.word()).suggests(PLAYER_SUGGEST)
                     .then(literal("list").executes(VirtualChestCommand::listFromPlayerArg))
@@ -214,23 +165,18 @@ private static final java.util.Map<String, String> HELP_SUGGEST_MAP = java.util.
                             .executes(ctx -> playersCreateChest(ctx, "large"))
                             .then(argument("size", StringArgumentType.word()).suggests(SIZE_SUGGEST)
                                 .executes(ctx -> playersCreateChest(ctx, StringArgumentType.getString(ctx, "size"))))))
-                    .then(literal("delete")
-                        .then(argument("chest", StringArgumentType.word())
-                            .executes(ctx -> playersDeleteChest(ctx, false))
-                            .then(literal("close").executes(ctx -> playersDeleteChest(ctx, true)))))
-                    .then(literal("remove")
-                        .then(argument("chest", StringArgumentType.word())
-                            .executes(ctx -> playersDeleteChest(ctx, false))
-                            .then(literal("close").executes(ctx -> playersDeleteChest(ctx, true)))))
+                    .then(deleteWithClose("delete", VirtualChestCommand::playersDeleteChest))
+                    .then(deleteWithClose("remove", VirtualChestCommand::playersDeleteChest))
                     .then(literal("transfer")
                         .then(argument("chest", StringArgumentType.word())
                             .then(argument("target", StringArgumentType.word()).suggests(PLAYER_SUGGEST)
                                 .executes(VirtualChestCommand::playersTransferChest))))))
 
-            // =========================================================
-            // 旧命令兼容：<target> create/open/delete/remove/list
-            // =========================================================
+            // ---- 旧命令兼容：<target> create/open/delete/remove/list ----
+            // help 系列词也走这里：作为参数值解析，因此不会出现在 Tab 补全里（隐藏入口），
+            // 但手动输入 /NSvc help、/NSvc h、/NSvc newhelp 等仍可执行。
             .then(argument("target", StringArgumentType.word()).suggests(PLAYER_SUGGEST)
+                .executes(VirtualChestCommand::legacyTargetExecutes)
                 .then(literal("create")
                     .then(argument("chest", StringArgumentType.word())
                         .executes(ctx -> legacyCreateChest(ctx, "large"))
@@ -239,23 +185,96 @@ private static final java.util.Map<String, String> HELP_SUGGEST_MAP = java.util.
                 .then(literal("open")
                     .then(argument("chest", StringArgumentType.word())
                         .executes(VirtualChestCommand::legacyOpenChest)))
-                .then(literal("delete")
-                    .then(argument("chest", StringArgumentType.word())
-                        .executes(ctx -> legacyDeleteChest(ctx, false))
-                        .then(literal("close").executes(ctx -> legacyDeleteChest(ctx, true)))))
-                .then(literal("remove")
-                    .then(argument("chest", StringArgumentType.word())
-                        .executes(ctx -> legacyDeleteChest(ctx, false))
-                        .then(literal("close").executes(ctx -> legacyDeleteChest(ctx, true)))))
+                .then(deleteWithClose("delete", VirtualChestCommand::legacyDeleteChest))
+                .then(deleteWithClose("remove", VirtualChestCommand::legacyDeleteChest))
                 .then(literal("list").executes(VirtualChestCommand::listFromTargetArg)))
         );
     }
 
+    // ==================== 隐藏的 help 入口 ====================
+
+    /**
+     * 处理 {@code /NSvc <target>} 这唯一的参数形式。
+     *
+     * <p>这里同时承担“隐藏式 help 入口”的职责：{@code help} / {@code h} 等词会作为
+     * target 参数的值被传进来，然后分发到对应的帮助页。由于 target 节点用的是
+     * PLAYER_SUGGEST（只提示在线玩家名和 allplayer），这些 help 词不会出现在
+     * Tab 补全里，但玩家手动输入时仍然可以执行。
+     *
+     * <p>注意：只接受不带横杠的写法。{@code -help} / {@code --help} 这类以 '-' 开头的
+     * 输入会被 {@link StringArgumentType#word()} 在解析阶段拒绝，无法作为参数值传入。
+     */
+    private static int legacyTargetExecutes(CommandContext<ServerCommandSource> ctx) {
+        String input = StringArgumentType.getString(ctx, "target").toLowerCase();
+        return switch (input) {
+            case "help", "h", "newhelp", "nhelp" -> showHelp(ctx, "new");
+            case "oldhelp", "ohelp" -> showHelp(ctx, "old");
+            // 不是 help 关键词：说明玩家只输入了 /NSvc <名字> 却没给动作，静默失败
+            default -> 0;
+        };
+    }
+
+    // ==================== 命令树构建辅助 ====================
+
+    /** /NSvc <literal> <name> [size] —— create / mcreate / pcreate / padd */
+    private static LiteralArgumentBuilder<ServerCommandSource> createWithSize(String literalName, SizeExecutor executor) {
+        return literal(literalName)
+            .then(argument("name", StringArgumentType.word())
+                .executes(ctx -> executor.run(ctx, "large"))
+                .then(argument("size", StringArgumentType.word()).suggests(SIZE_SUGGEST)
+                    .executes(ctx -> executor.run(ctx, StringArgumentType.getString(ctx, "size")))));
+    }
+
+    /** /NSvc name <chest> <literal> [size] —— name 下的 create（chest 参数由外层 argument("chest") 提供） */
+    private static LiteralArgumentBuilder<ServerCommandSource> createByName(String literalName, SizeExecutor executor) {
+        return literal(literalName)
+            .executes(ctx -> executor.run(ctx, "large"))
+            .then(argument("size", StringArgumentType.word()).suggests(SIZE_SUGGEST)
+                .executes(ctx -> executor.run(ctx, StringArgumentType.getString(ctx, "size"))));
+    }
+
+    /** /NSvc <literal> <chest> [close] —— 顶层 delete/remove/premove/pdelete，以及 players <p> delete */
+    private static LiteralArgumentBuilder<ServerCommandSource> deleteWithClose(String literalName, DeleteExecutor executor) {
+        return literal(literalName)
+            .then(argument("chest", StringArgumentType.word())
+                .executes(ctx -> executor.run(ctx, false))
+                .then(literal("close").executes(ctx -> executor.run(ctx, true))));
+    }
+
+    /** /NSvc name <chest> <literal> [close] —— name 下的 delete / remove（chest 参数由外层提供） */
+    private static LiteralArgumentBuilder<ServerCommandSource> deleteWithoutChest(String literalName, DeleteExecutor executor) {
+        return literal(literalName)
+            .executes(ctx -> executor.run(ctx, false))
+            .then(literal("close").executes(ctx -> executor.run(ctx, true)));
+    }
+
     // ==================== 工具方法 ====================
 
+    /**
+     * 判断命令来源是否具备管理员权限。
+     *
+     * <p>满足任意一条即为管理员：
+     * <ol>
+     *   <li>命令来自控制台或命令方块（没有玩家实体）；</li>
+     *   <li>玩家拥有 ADMINS 权限等级（即 /op，对应 server.properties 的 op-permission-level = 4）；</li>
+     *   <li>玩家带有 {@code nsvc_admin} 标签（兼容旧版本用法）。</li>
+     * </ol>
+     *
+     * <p>注意：Minecraft 1.21.11 移除了 {@code ServerCommandSource.hasPermissionLevel(int)}，
+     * 改为 {@code getPermissions().hasPermission(Permission)} 的谓词式 API。
+     */
     private static boolean hasAdminPermission(ServerCommandSource source) {
         ServerPlayerEntity p = source.getPlayer();
-        return p == null || p.getCommandTags().contains(ADMIN_TAG);
+        // 控制台 / 命令方块：永远拥有管理权限
+        if (p == null) {
+            return true;
+        }
+        // 方式一：/op 过的玩家（ADMINS = 权限等级 4）
+        if (source.getPermissions().hasPermission(new Permission.Level(PermissionLevel.ADMINS))) {
+            return true;
+        }
+        // 方式二：手动授予的 nsvc_admin 标签
+        return p.getCommandTags().contains(ADMIN_TAG);
     }
 
     private static UUID resolvePlayerUuid(ServerCommandSource source, String name) {
@@ -283,81 +302,48 @@ private static final java.util.Map<String, String> HELP_SUGGEST_MAP = java.util.
     // ==================== help ====================
 
     private static int showHelp(CommandContext<ServerCommandSource> ctx, String type) {
-    ServerCommandSource source = ctx.getSource();
-    ServerPlayerEntity player = source.getPlayer();
-    String[] keys;
+        ServerCommandSource source = ctx.getSource();
+        ServerPlayerEntity player = source.getPlayer();
 
-    if ("old".equals(type)) {
-        keys = new String[]{
-            "nsvc.help.old.header",
-            "nsvc.help.old.1", "nsvc.help.old.2", "nsvc.help.old.3", "nsvc.help.old.4"
+        String[] keys = switch (type) {
+            case "old" -> HELP_OLD_KEYS;
+            case "new" -> HELP_NEW_KEYS;
+            default -> {
+                String[] merged = new String[HELP_NEW_KEYS.length + HELP_OLD_KEYS.length];
+                System.arraycopy(HELP_NEW_KEYS, 0, merged, 0, HELP_NEW_KEYS.length);
+                System.arraycopy(HELP_OLD_KEYS, 0, merged, HELP_NEW_KEYS.length, HELP_OLD_KEYS.length);
+                yield merged;
+            }
         };
-    } else if ("new".equals(type)) {
-        keys = new String[]{
-            "nsvc.help.new.header",
-            "nsvc.help.new.1", "nsvc.help.new.2", "nsvc.help.new.3", "nsvc.help.new.4",
-            "nsvc.help.new.5", "nsvc.help.new.6", "nsvc.help.new.7", "nsvc.help.new.8",
-            "nsvc.help.new.9", "nsvc.help.new.10", "nsvc.help.new.11", "nsvc.help.new.12",
-            "nsvc.help.new.13", "nsvc.help.new.14", "nsvc.help.new.15", "nsvc.help.new.16",
-            "nsvc.help.new.17", "nsvc.help.new.18"
-        };
-    } else {
-        keys = new String[]{
-            "nsvc.help.new.header",
-            "nsvc.help.new.1", "nsvc.help.new.2", "nsvc.help.new.3", "nsvc.help.new.4",
-            "nsvc.help.new.5", "nsvc.help.new.6", "nsvc.help.new.7", "nsvc.help.new.8",
-            "nsvc.help.new.9", "nsvc.help.new.10", "nsvc.help.new.11", "nsvc.help.new.12",
-            "nsvc.help.new.13", "nsvc.help.new.14", "nsvc.help.new.15", "nsvc.help.new.16",
-            "nsvc.help.new.17", "nsvc.help.new.18",
-            "nsvc.help.old.header",
-            "nsvc.help.old.1", "nsvc.help.old.2", "nsvc.help.old.3", "nsvc.help.old.4"
-        };
+
+        for (String k : keys) {
+            Text lineText;
+            String rawLine = I18n.translate(player, k).getString();
+            String suggestCmd = HELP_SUGGEST_MAP.getOrDefault(k, "");
+
+            if (k.endsWith(".header")) {
+                lineText = I18n.translate(player, k).copy().formatted(Formatting.GOLD);
+            } else if (!suggestCmd.isEmpty()) {
+                String[] parts = rawLine.split(" - ", 2);
+                String cmdPart = parts[0];
+                String descPart = parts.length > 1 ? " - " + parts[1] : "";
+
+                Text cmdText = Text.literal(cmdPart)
+                        .formatted(Formatting.WHITE)
+                        .styled(style -> style
+                                .withUnderline(true)
+                                .withClickEvent(new ClickEvent.SuggestCommand(suggestCmd)));
+                Text descText = Text.literal(descPart).formatted(Formatting.GRAY);
+                lineText = Text.empty().append(cmdText).append(descText);
+            } else {
+                lineText = I18n.translate(player, k).copy().formatted(Formatting.GRAY);
+            }
+
+            Text finalLine = lineText;
+            source.sendFeedback(() -> finalLine, false);
+        }
+        return 1;
     }
-
-    for (String k : keys) {
-        Text lineText;
-        String rawLine = I18n.translate(player, k).getString();
-        String suggestCmd = HELP_SUGGEST_MAP.getOrDefault(k, "");
-
-        // 标题行：直接金色显示，不加点击
-        if (k.endsWith(".header")) {
-            lineText = I18n.translate(player, k).copy().formatted(Formatting.GOLD);
-        }
-        // 有对应命令的行：拆分命令和描述，命令部分可点击
-        else if (!suggestCmd.isEmpty()) {
-            // 按 " - " 拆分命令部分和描述部分
-            String[] parts = rawLine.split(" - ", 2);
-            String cmdPart = parts[0];
-            String descPart = parts.length > 1 ? " - " + parts[1] : "";
-
-            // 命令文本：白色+下划线+点击填充
-Text cmdText = Text.literal(cmdPart)
-    .formatted(Formatting.WHITE)
-    .styled(style -> style
-        .withUnderline(true)
-        .withClickEvent(new ClickEvent.SuggestCommand(suggestCmd))
-    );
-
-
-
-            // 描述文本：灰色
-            Text descText = Text.literal(descPart).formatted(Formatting.GRAY);
-
-            // 拼接整行
-            lineText = Text.empty().append(cmdText).append(descText);
-        }
-        // 其他无对应命令的行：普通灰色
-        else {
-            lineText = I18n.translate(player, k).copy().formatted(Formatting.GRAY);
-        }
-
-        Text finalLine = lineText;
-        source.sendFeedback(() -> finalLine, false);
-    }
-
-    return 1;
-}
-
 
     // ==================== create ====================
 
@@ -542,7 +528,6 @@ Text cmdText = Text.literal(cmdPart)
             source.sendError(I18n.translate(source.getPlayer(), "nsvc.error.not_exist", name));
             return 0;
         }
-        // 保护：必须验证箱子属于指定玩家
         if (targetUuid == null || chest.isPublic() || !targetUuid.equals(chest.getOwner())) {
             source.sendError(I18n.translate(source.getPlayer(), "nsvc.error.not_owner_target", target, name));
             return 0;
@@ -680,7 +665,6 @@ Text cmdText = Text.literal(cmdPart)
             return 0;
         }
         UUID ownerUuid = resolvePlayerUuid(source, ownerName);
-        // 保护：箱子必须属于声明的玩家
         if (ownerUuid == null || chest.isPublic() || !ownerUuid.equals(chest.getOwner())) {
             source.sendError(I18n.translate(self, "nsvc.error.not_owner_target", ownerName, chestName));
             return 0;
@@ -694,7 +678,6 @@ Text cmdText = Text.literal(cmdPart)
         return doTransfer(source, self, chest, targetName);
     }
 
-    /** 实际执行转移 */
     private static int doTransfer(ServerCommandSource source, ServerPlayerEntity actor, VirtualChest chest, String targetName) {
         if (chest.isPublic()) {
             source.sendError(I18n.translate(actor, "nsvc.error.cannot_transfer_public", chest.getName()));
@@ -728,15 +711,19 @@ Text cmdText = Text.literal(cmdPart)
         source.sendFeedback(() -> I18n.translate(player, "nsvc.list.all.header").copy().formatted(Formatting.GOLD), false);
         for (VirtualChest chest : data.getAllChests()) {
             count++;
+            String status = chest.isPendingDeletion()
+                    ? I18n.translate(player, "nsvc.list.pending.name", chest.getName()).getString()
+                    : "";
+            String slots = chest.getChestSize().getSlots() + "";
             if (isAdmin) {
                 String ownerName = chest.isPublic() ? I18n.translate(player, "nsvc.list.owner.public").getString()
                         : (chest.getOwner() != null ? chest.getOwner().toString() : "?");
                 source.sendFeedback(() -> I18n.translate(player, "nsvc.list.entry.owner", chest.getName(),
-                        chest.getChestSize().getDisplayName(), ownerName, chest.isPendingDeletion() ? " [Pending]" : "")
+                        slots, ownerName, status)
                         .copy().formatted(Formatting.GRAY), false);
             } else {
                 source.sendFeedback(() -> I18n.translate(player, "nsvc.list.entry", chest.getName(),
-                        chest.getChestSize().getDisplayName(), chest.isPendingDeletion() ? " [Pending]" : "")
+                        slots, status)
                         .copy().formatted(Formatting.GRAY), false);
             }
         }
@@ -804,9 +791,12 @@ Text cmdText = Text.literal(cmdPart)
                 if (targetUuid == null && !isAdmin && (player == null || !player.getUuid().equals(chest.getOwner()))) continue;
             }
             count++;
-            String status = chest.isPendingDeletion() ? " [Pending]" : "";
+            String status = chest.isPendingDeletion()
+                    ? I18n.translate(player, "nsvc.list.pending.name", chest.getName()).getString()
+                    : "";
+            String slots = chest.getChestSize().getSlots() + "";
             source.sendFeedback(() -> I18n.translate(player, "nsvc.list.entry", chest.getName(),
-                    chest.getChestSize().getDisplayName() + ", " + chest.size(), status)
+                    slots, status)
                     .copy().formatted(Formatting.GRAY), false);
         }
         if (count == 0) {
