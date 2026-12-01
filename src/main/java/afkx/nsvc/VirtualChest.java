@@ -54,6 +54,15 @@ public class VirtualChest extends SimpleInventory {
     public boolean isPendingDeletion() { return pendingDeletion; }
     public long getDeletionStartTime() { return deletionStartTime; }
 
+    /**
+     * 当前箱子占用的槽位数（27 或 54）。
+     * SimpleInventory 继承了 java.util.Collection，但没有实现 size()，必须在这里补上。
+     */
+    @Override
+    public int size() {
+        return chestSize.getSlots();
+    }
+
     public void setPendingDeletion(boolean pending, long startTime) {
         this.pendingDeletion = pending;
         this.deletionStartTime = startTime;
