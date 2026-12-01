@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "nsvirtualchest",
-  "version": "0.9.3test1+mc1.21.11",
-  "name": "New Super Virtual Chest",
+  "version": "${version}",
+  "name": "New Super Virtual Chest ${readableVersion}",
   "description": "A server-side virtual chest mod with public/private permissions and delayed deletion.",
   "authors": [
     "Acdex",
