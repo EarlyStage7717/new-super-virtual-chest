@@ -6,6 +6,21 @@ plugins {
 version = project.mod_version
 group = project.maven_group
 
+// ============================================================================
+// 版本号：gradle.properties 里写可读的 "0.9.3rc1+mc1.21.11"，
+// 自动转换成标准语义版本 "0.9.3.1+mc1.21.11" 写进 fabric.mod.json。
+//
+// 规则：
+//   0.9.3rc1+mc1.21.11  ->  0.9.3.1+mc1.21.11
+//   0.9.3rc5+mc1.21.11  ->  0.9.3.5+mc1.21.11
+//   0.9.4+mc1.21.11     ->  0.9.4+mc1.21.11      （没有 rc 就原样保留）
+// 即：把 "rcN" 的 N 变成第四段，其余原样。
+// ============================================================================
+def readableVersion = project.mod_version.toString()
+def stdVersion = readableVersion.replaceFirst(/^(\d+\.\d+\.\d+)rc(\d+)(.*)$/, '$1.$2$3')
+project.ext.mod_version_standard = stdVersion
+logger.lifecycle("NSvc version: readable=${readableVersion}, standard=${stdVersion}")
+
 repositories {
 	// Add repositories to retrieve artifacts from in here.
 	// You should only use this when depending on other mods because
@@ -26,10 +41,14 @@ dependencies {
 }
 
 processResources {
-	inputs.property "version", project.version
+	inputs.property "version", project.ext.mod_version_standard
+	inputs.property "readableVersion", project.mod_version.toString()
 
 	filesMatching("fabric.mod.json") {
-		expand "version": inputs.properties.version
+		expand(
+			"version": inputs.properties.version,
+			"readableVersion": inputs.properties.readableVersion
+		)
 	}
 }
 
