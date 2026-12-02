@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "nsvirtualchest",
+  "version": "${version}",
+  "name": "New Super Virtual Chest ${readableVersion}",
+  "description": "A server-side virtual chest mod with public/private permissions and delayed deletion.",
+  "authors": [
+    "EarlyStage7717"
+  ],
+  "contact": {
+    "homepage": "https://modrinth.com/plugin/new-super-virtual-chest",
+    "sources": "https://github.com/EarlyStage7717/New-Super-Virtual-Chest",
+    "issues": "https://github.com/EarlyStage7717/New-Super-Virtual-Chest/issues"
+  },
+  "license": "Apache-2.0",
+  "icon": "assets/nsvirtualchest/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "afkx.nsvc.VirtualChestMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.5",
+    "minecraft": "1.20.1",
+    "java": ">=17",
+    "fabric-api": ">=0.92.2+1.20.1"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.modrinth": "https://modrinth.com/plugin/new-super-virtual-chest",
+        "modmenu.mcmod": "https://www.mcmod.cn/class/27467.html"
+      },
+      "badges": []
+    }
+  }
+}
